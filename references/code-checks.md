@@ -7,6 +7,7 @@ A scan sees what a visitor sees. The code shows what's behind it. Run these quie
 - Secret patterns in client code (the folders that ship to the browser: `src/`, `app/`, `pages/`, `components/`, `public/`): `sk-`, `sk-ant-`, `sk_live_`, `service_role`, `AKIA`, `-----BEGIN`, `ghp_`, `re_`, `SG.`.
 - Public env prefixes holding secrets: `NEXT_PUBLIC_`, `VITE_`, `PUBLIC_`, `EXPO_PUBLIC_`, `REACT_APP_` on anything named KEY, SECRET or TOKEN that isn't meant to be public (Stripe publishable keys, Supabase anon keys and analytics IDs are fine).
 - `.gitignore` covers `.env*`.
+- A key that was ever committed is burned, even if the file was deleted later: git history keeps it, and bots scan public repos within minutes. If the history check finds one, the fix is to rotate that key in the provider's dashboard (new key, old one revoked), not just to remove the file. Name the file and the provider; never print the value.
 
 ## Database rules
 - Supabase: every table in `supabase/migrations/*.sql` has `enable row level security` and at least one policy. Tables without RLS are readable and writable by anyone with the anon key, which is in the page.
@@ -18,6 +19,11 @@ A scan sees what a visitor sees. The code shows what's behind it. Run these quie
 - Input validation on form handlers (zod, valibot, yup, or manual checks), and a size limit.
 - Stripe webhooks verify the signature (`stripe.webhooks.constructEvent` or the provider's equivalent).
 - Auth checks on every route that reads or changes user data (not only hidden in the UI).
+- Ownership on every route that takes an id: after checking the user is signed in, the query must also be limited to that user's rows (`where user_id = session.user.id`, an RLS policy using `auth.uid()`, or an explicit owner check). A route that loads `params.id` straight from the database with no owner filter lets any signed-in user read anyone's record by changing the number. Name the file and line.
+- Errors: catch blocks and API responses must not send `error.stack`, `error.message` from the database, or the raw error object back to the browser. Show a plain message and log the detail on the server.
+- Logs: `console.log` / logger calls on whole request bodies, form submissions, headers or user objects (`req.body`, `await request.json()`, `formData`, `headers`, `user`) put emails, phone numbers, passwords and tokens into the hosting logs. Flag those lines; logging an id or a status is fine.
+- File uploads (on when the site has a file input or an upload route): a size limit, an allowed-types list checked on the server (not only the `accept` attribute), files stored in a storage bucket rather than the app's own folder, and a private bucket unless the files are meant to be public.
+- AI features with tools: list what the model can do (send email, issue refunds, query the database, call other APIs). Anything that changes data or spends money should need a server-side check or a person, not just the model's say-so. Text the model reads from outside (uploaded files, web pages, emails, other users' messages) can carry hidden instructions; it should be passed as data, and the model's output should never be run as code or SQL.
 - AI routes: max tokens set, user input length capped, a per-user or per-IP limit.
 
 ## Ops
@@ -25,6 +31,7 @@ A scan sees what a visitor sees. The code shows what's behind it. Run these quie
 - Robots: no `noindex` or `Disallow: /` left from staging in `robots.txt`, `next.config`, `astro.config` or meta tags for production.
 - Preview deployments protected or noindexed.
 - Dependencies: `npm audit --omit=dev` (or the package manager's equivalent) for critical issues only. Mention high or critical ones; skip the rest.
+- Are the packages real? AI tools sometimes add a dependency that doesn't exist, or a lookalike someone registered to catch exactly that. Run `node <skill-dir>/scripts/check-packages.mjs <code-folder>` (read-only, asks the public npm registry). `missing` = not on npm at all: remove it or find the real package it meant, before anyone registers that name. `lookAt` = first published in the last 90 days and under 500 downloads a week: check who publishes it and whether it's the package the code meant. Either is **Don't launch yet** until checked. For Python, check each name in `requirements.txt` or `pyproject.toml` on pypi.org the same way.
 
 ## Forms and follow-up
 - Find every form's handler and where submissions end up (email service, CRM, database, webhook). A handler that only `console.log`s or returns success without sending anything is a lost lead.

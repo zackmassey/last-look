@@ -151,6 +151,19 @@ const SUPABASE_JWT = /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-
 const matchAll = (list, s) => list.filter(([, re]) => re.test(s)).map(([n]) => n);
 const uniq = (a) => [...new Set(a)];
 
+// Raw errors: stack traces and framework error pages a visitor should never see.
+const RAW_ERROR = [
+  ['JavaScript stack trace', /\n\s+at [\w.$<>]+ \(?[^\s)]+:\d+:\d+\)?/],
+  ['node_modules path', /node_modules\/[\w@.-]+\//],
+  ['Python traceback', /Traceback \(most recent call last\)/],
+  ['PHP error', /(Fatal error|Warning|Parse error): .{0,200} on line \d+/],
+  ['Database error', /SQLSTATE\[|PG::|PrismaClient\w*Error|duplicate key value violates|relation "[^"]+" does not exist|ER_[A-Z_]{6,}/],
+  ['Framework debug page', /Whoops! There was an error|Django Version:|Werkzeug Debugger|<title>Error: .{0,80}<\/title>|Application error: a server-side exception/],
+  ['Server path', /\/(home|var|usr|Users|app)\/[\w.-]+\/[\w./-]+\.(js|ts|mjs|py|php|rb)\b/],
+];
+// Cookie names that usually carry a login session.
+const SESSION_COOKIE = /sess|^sid$|auth|token|jwt|login|remember|^sb-.*-auth/i;
+
 // ---------------------------------------------------------------- helpers
 async function get(u, { method = 'GET', redirect = 'follow', timeout = 15000, headers = {} } = {}) {
   const ctl = new AbortController();
@@ -207,7 +220,7 @@ async function staticPass() {
     robots: { status: robots.status, body: (robots.body || '').slice(0, 3000) },
     sitemap: { status: sitemap.status, isXml: /<(urlset|sitemapindex)/.test(sitemap.body || ''), isIndex: /<sitemapindex/.test(sitemap.body || ''), urls: ((sitemap.body || '').match(/<loc>/g) || []).length },
     llms: { status: llms.status, length: (llms.body || '').length },
-    notFound: { status: notFound.status, looksCustom: notFound.status === 404 && (notFound.body || '').length > 500 },
+    notFound: { status: notFound.status, looksCustom: notFound.status === 404 && (notFound.body || '').length > 500, rawError: matchAll(RAW_ERROR, notFound.body || '') },
     securityTxt: { status: securityTxt.status },
   };
   // A sitemap index lists other sitemaps: count the pages inside them.
@@ -433,7 +446,13 @@ async function browserPass(out) {
     out.consentModeDeniedBeforeConsent = uniq(matchAll(TRACKERS, reqs.map((r) => r.url).filter((u) => deniedRe.test(u)).join('\n')));
     out.sessionReplayBeforeConsent = out.trackersBeforeConsent.filter((t) => SESSION_REPLAY.has(t));
     out.adPixels = out.features.trackers.filter((t) => AD_PIXELS.has(t));
+    // Same-site API calls the page makes (used for the CORS and raw-error probes later).
+    out.apiEndpoints = uniq(reqs.filter((r) => (r.type === 'fetch' || r.type === 'xhr') && (() => { try { const u = new URL(r.url); return u.hostname.replace(/^www\./, '').endsWith(apex) && !/\.(js|css|json|png|jpe?g|svg|webp|woff2?)$/i.test(u.pathname); } catch { return false; } })())
+      .map((r) => r.url.replace(/#.*$/, ''))).slice(0, 6);
     const cookies0 = await ctx.cookies();
+    out.cookieFlags = cookies0.filter((c) => c.domain.replace(/^\./, '').endsWith(apex)).map((c) => ({
+      name: c.name, session: SESSION_COOKIE.test(c.name), secure: c.secure, httpOnly: c.httpOnly, sameSite: c.sameSite,
+    }));
     out.cookiesBeforeConsent = cookies0.map((c) => ({ name: c.name, domain: c.domain, thirdParty: !c.domain.replace(/^\./, '').endsWith(apex) }));
 
     // Banner and its buttons
@@ -597,6 +616,30 @@ for (const u of picked) {
     if (m) out.secrets.findings.push({ type: name, where: `${path} HTML`, sample: m[0].slice(0, 8) + '…' + m[0].slice(-4) });
   }
   out.pagesSampled.push({ path, newFeatures: found, placeholderText: pb.placeholderText, copyrightYear: pb.copyrightYear, h1Count: pb.h1Count, title: pb.title, robotsMeta: pb.robotsMeta });
+}
+// API probe: open CORS and raw errors. GET only, nothing is written.
+out.apiProbe = { cors: [], rawErrors: [] };
+{
+  const FAKE_ORIGIN = 'https://last-look-cors-check.example';
+  const endpoints = uniq([...(out.apiEndpoints || []), `${origin}/api/last-look-check-${Date.now()}`]).slice(0, 6);
+  for (const u of endpoints) {
+    const r = await get(u, { timeout: 10000, headers: { origin: FAKE_ORIGIN, accept: 'application/json' } });
+    if (!r.ok) continue;
+    const h = Object.fromEntries(Object.entries(r.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
+    const acao = h['access-control-allow-origin'] || null;
+    const creds = (h['access-control-allow-credentials'] || '') === 'true';
+    if (acao === '*' || acao === FAKE_ORIGIN) out.apiProbe.cors.push({ path: new URL(u).pathname, allowOrigin: acao === FAKE_ORIGIN ? 'echoes any site' : '*', withCredentials: creds });
+    const raw = matchAll(RAW_ERROR, r.body || '');
+    if (raw.length) out.apiProbe.rawErrors.push({ path: new URL(u).pathname, status: r.status, kinds: raw });
+    // One malformed request to each real endpoint, only on the user's own site.
+    if (!PUBLIC && !u.includes('last-look-check-')) {
+      const bad = await get(u + (u.includes('?') ? '&' : '?') + 'id=%7B%22', { timeout: 10000, headers: { accept: 'application/json' } });
+      const raw2 = matchAll(RAW_ERROR, bad.body || '');
+      if (raw2.length) out.apiProbe.rawErrors.push({ path: new URL(u).pathname + ' (malformed id)', status: bad.status, kinds: raw2 });
+    }
+  }
+  if (out.files?.notFound?.rawError?.length) out.apiProbe.rawErrors.push({ path: '404 page', status: out.files.notFound.status, kinds: out.files.notFound.rawError });
+  out.apiProbe.sessionCookiesWeak = (out.cookieFlags || []).filter((c) => c.session && (!c.httpOnly || !c.secure || c.sameSite === 'None'));
 }
 delete out.html;
 delete out.headers;

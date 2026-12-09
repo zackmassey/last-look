@@ -20,10 +20,14 @@ Quick pass:
 3. `httpRedirect`: `http://` must redirect (301 or 308) to `https://`.
 4. `securityHeaders`: HSTS, a Content-Security-Policy (even a basic one), `X-Content-Type-Options: nosniff`, clickjacking protection (`X-Frame-Options` or CSP `frame-ancestors`), `Referrer-Policy`.
 5. `secrets.publicKeys` says "Supabase anon key": that's normal, but only safe when Row Level Security is on for every table. Check the code's migrations or ask them to check in the Supabase dashboard (Authentication > Policies).
+6. `apiProbe.rawErrors`: a stack trace, server file path, database error or framework debug page came back from an API or the 404 page. It tells attackers what the site runs on and where the files are, and it looks broken to customers. Name the path and the kind; never paste the trace into the report.
+7. `apiProbe.cors`: an API that answers any website (`*`) or echoes back whatever site asks. Harmless on truly public read-only data (a price list). A real problem when the endpoint returns anything about a logged-in user, or when `withCredentials` is true: then any site a customer visits can read their data. Check what the endpoint returns before you judge it.
+8. `apiProbe.sessionCookiesWeak` / `cookieFlags`: a login or session cookie without `HttpOnly` (scripts, including injected ones, can steal it), without `Secure` (it travels over plain http) or with `SameSite=None`. Sign-in cookies usually appear only after logging in, so with accounts and the code open also read how the auth library sets them. Supabase's browser client keeps its session readable by scripts by design; note it once, don't flag it as a fault.
+9. Accounts (on with logins or sign-ups): **can one customer see another customer's data?** This is the most common serious hole in AI-built apps. From the code: every route or query that takes an id (`/api/orders/[id]`, `?userId=`, `.eq('id', ...)`) must also check that the record belongs to the signed-in user (or rely on an RLS policy that does). Live test only with the user's OK and two test accounts they create: sign in as A, open one of A's records, note the id or URL, sign in as B, open the same URL. B must get a 403 or 404. Never try this with real customer accounts or ids.
 
 Deep pass (code open): see code-checks.md.
 
-Sorting: any live secret, exposed .env or .git, or Supabase tables without RLS is **Don't launch yet**. No HTTPS redirect is **Don't launch yet**. Missing headers are **Fix this week**.
+Sorting: any live secret, exposed .env or .git, or Supabase tables without RLS is **Don't launch yet**. No HTTPS redirect is **Don't launch yet**. One customer able to see another's data is **Don't launch yet**, and so is CORS open to any site on an endpoint that returns user data. A made-up package in the dependencies is **Don't launch yet** (see code-checks.md). Raw errors, weak session cookie flags and missing headers are **Fix this week**. CORS `*` on public read-only data is **Later** at most, or nothing.
 
 ## AI cost and abuse limits (on with AI in the browser, an AI chatbot, AI SDKs in the code, sign-ups or forms)
 
