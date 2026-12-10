@@ -23,6 +23,8 @@ How to use this file:
 | Washington My Health My Data Act (RCW 19.373) | Any consumer health data: health, wellness, fitness, therapy, fertility, location near clinics, from Washington consumers or processed in Washington | Separate consumer health privacy policy linked on the home page, consent before collecting or sharing, no geofencing near health facilities; private right of action | [WA AG](https://www.atg.wa.gov/protecting-washingtonians-personal-health-data-and-privacy) |
 | Nevada SB 370 (consumer health data) | Same, for Nevada | Similar to Washington, no private right of action | [Nevada Legislature](https://www.leg.state.nv.us/Session/82nd2023/Bills/SB/SB370_EN.pdf) |
 | COPPA (federal), amended rule compliance date Apr 22, 2026 | Site or app aimed at children under 13, or actual knowledge of child users | Verifiable parental consent before collecting kids' data, a children's privacy notice, data retention limits | [FTC](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions) |
+| California companion chatbot law, SB 243 (Bus. & Prof. Code 22601 to 22606, in force Jan 1, 2026) | A chatbot people use for company, emotional support or a character, not one used only for customer service or business operations | Tell users it's an AI, a protocol that answers self-harm talk with crisis referrals, publish that protocol on the site, extra rules for minors; people can sue for $1,000 per violation | [Bill text](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260SB243) |
+| New York AI companion law, General Business Law Article 47 (in force Nov 5, 2025) | Same kind of companion bot, for New York users | Detect and respond to self-harm talk with crisis referrals; remind users at the start and every 3 hours that it's not a human; enforced by the attorney general | [NY GBL](https://www.nysenate.gov/legislation/laws/GBS/1701) |
 | TCPA (federal) | Phone field used for marketing texts or autodialed calls | Prior express written consent for marketing texts and calls, opt-out honored; $500 to $1,500 per message in private suits | [FCC](https://www.fcc.gov/general/telemarketing-and-robocalls) |
 
 ## 2. Comprehensive state privacy laws (thresholds)
@@ -107,6 +109,7 @@ If the business sells subscriptions to consumers anywhere in the US, treat Calif
 Trigger: euro prices, EU or UK shipping, VAT, or the user says they sell there.
 
 - GDPR and ePrivacy (EU), UK GDPR and PECR (UK): opt-in consent before any non-essential cookie or tracker, a GDPR privacy notice, rights handling, records of consent, no pre-ticked boxes.
+- Fonts from Google's servers: Landgericht München I, Jan 20, 2022 (3 O 17493/20) held that loading Google Fonts from Google sends the visitor's IP address to Google without a legal basis, and awarded damages. Serving the fonts from the site itself avoids it.
 - EU VAT on digital services to consumers from the first sale (One Stop Shop), or use a merchant of record (Paddle, Lemon Squeezy) that handles it.
 
 Label **Applies** when the site clearly targets EU or UK buyers (EU prices or shipping); **Might apply** when only some visitors are in Europe.

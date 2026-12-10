@@ -42,6 +42,8 @@ Every finding in the report has to trace back to something the site has. This fi
 | `areasOn.affiliate` | Reviews and claims (disclosures) |
 | `areasOn.localBusiness` (a street address in the page text, a local-business schema type, or a Google Maps link) | Local listings, but only if the business serves customers at a place or in an area. A company address in an online business's schema doesn't count. |
 | `areasOn.eu` (euro prices, EU shipping, VAT) | EU visitors |
+| `areasOn.thirdPartyFonts` | EU visitors (the fonts item) when `areasOn.eu` is on. Without EU signals, one **Later** line in Speed and images: "Host your fonts yourself: faster, and nothing goes to Google." Never a legal item for a US-only site. |
+| `areasOn.formAsks` | Privacy policy (forms ask only for what they need) |
 | `areasOn.health` | State privacy laws (health data rules, see laws.md) |
 | `areasOn.kids` and the site seems aimed at children | State privacy laws (children's rules, see laws.md) |
 | `areasOn.media` | Image, font and music rights (only flag when the images look like stock, AI-made or a brand's assets, or the code loads paid fonts; skip if the owner clearly made them) |

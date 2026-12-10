@@ -12,7 +12,9 @@ A scan sees what a visitor sees. The code shows what's behind it. Run these quie
 ## Database rules
 - Supabase: every table in `supabase/migrations/*.sql` has `enable row level security` and at least one policy. Tables without RLS are readable and writable by anyone with the anon key, which is in the page.
 - Firebase: `firestore.rules` or `database.rules.json` must not be `allow read, write: if true` or open until a date that has passed.
-- Storage buckets: public only when they hold public files.
+- Storage buckets: public only when they hold public files. In Supabase look for `public: true` in migrations or `createBucket(..., { public: true })`; in Firebase, storage rules with `allow read: if true`; in S3, a bucket policy with `"Principal": "*"`. A public bucket that holds user uploads, invoices, IDs or exports is **Don't launch yet**: anyone with a file's link (and often anyone at all) can read it.
+- Deletion promises: if the privacy policy or the page promises to delete uploads, chats or accounts (after a time, or on request), find the code that does it: a scheduled job, a storage lifecycle rule, a delete route. Name the promise and say if nothing backs it.
+- AI providers: list every AI SDK or API call that receives user text, files or form data (`openai`, `@anthropic-ai/sdk`, `@google/genai`, Vercel AI SDK, fetches to model APIs), so the privacy policy item can check they're named.
 
 ## Server routes
 - Rate limiting on routes that send email, call AI, create accounts or take form posts.

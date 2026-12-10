@@ -10,10 +10,13 @@ Quick pass:
 3. It says how people can ask for their data or have it deleted, and how the site responds to "Do Not Track" or Global Privacy Control (CalOPPA asks for the DNT disclosure).
 4. A short notice at the point of collection: a line under the form like "We'll use this to reply to you. See our privacy policy."
 5. It has an effective date.
+6. It says where people's data goes, by name: every outside service that receives what they type or upload, including AI. A form, chat or upload that sends people's words to an AI model (an AI chat widget, AI SDKs in the code, a lead-research step) needs a line saying so and naming the provider. "Your details stay with me" next to a form that sends leads to five services is a contradiction.
+7. Promises match the code. When the policy or the page promises something ("uploads are deleted after 30 days", "we never store your files", "we don't keep chat logs"), the code pass looks for what makes it true: a delete job, a storage lifecycle rule, a TTL. A promise with nothing behind it is a false statement.
+8. Forms ask only for what they need (`features.formAsks`, listed as "form type: field"). A newsletter that asks for a date of birth, a gender, a street address or a phone number, or any form that asks for a Social Security number without a clear reason, collects data the business then has to protect, disclose and delete on request. Less data means fewer laws apply and less to lose in a breach. A date of birth or an age question also turns COPPA on if a child answers it. Say which field to drop.
 
 Deep pass: if a state privacy law applies (see below), the policy needs that law's sections: categories collected, purposes, who it's shared with, whether data is "sold" or "shared" for ads, rights and how to use them, an appeal process, and a contact. Many AI-generated policies are copied templates naming the wrong business or state: check the business name and contact in it.
 
-Sorting: no privacy policy while collecting data is **Don't launch yet**. A policy that contradicts what the site does is **Don't launch yet**. Missing state-law sections when that law Applies is **Don't launch yet**; when it Might apply, **Fix this week**.
+Sorting: no privacy policy while collecting data is **Don't launch yet**. A policy that contradicts what the site does is **Don't launch yet**, and so is data sent to an AI provider or other outside service that the policy doesn't name, or a deletion promise with nothing in the code behind it. A Social Security number asked for with no clear need is **Don't launch yet**; other fields a form doesn't need are **Fix this week**. Missing state-law sections when that law Applies is **Don't launch yet**; when it Might apply, **Fix this week**.
 
 ## Cookie management (on with any tracker, ad pixel, session replay or chat widget)
 
@@ -46,7 +49,9 @@ Sorting: an applying law with no opt-out link while ad pixels run is **Don't lau
 
 Quick pass: consent before any non-essential cookie (opt-in, not opt-out), a privacy policy with GDPR sections (lawful basis, rights, contact, transfers outside the EU), no pre-ticked boxes, VAT collected on digital sales to EU consumers (Stripe Tax, Paddle or Lemon Squeezy as merchant of record handle this).
 
-Sorting: trackers before consent with EU visitors is **Don't launch yet**. Missing GDPR sections or VAT setup is **Fix this week**.
+Fonts: fonts loaded from Google's or Adobe's servers (`features.thirdPartyFonts`) send every visitor's IP address to that company before any consent. A Munich court fined a site owner for exactly this in January 2022 (LG München I, 3 O 17493/20), and a wave of demand letters followed in Germany. The fix is free: download the font files and serve them from the site itself (Google Fonts are open-licensed, so this is allowed; Fontsource or google-webfonts-helper do it in a few minutes). Check the request list, not just the HTML: fonts are often pulled in from a CSS file or a theme.
+
+Sorting: trackers before consent with EU visitors is **Don't launch yet**. Missing GDPR sections, VAT setup or fonts from Google's servers is **Fix this week**.
 
 ## Text and call consent (on with a phone field or a "we'll text you" promise)
 

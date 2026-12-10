@@ -316,6 +316,42 @@ function basicsFromHtml(html) {
   };
 }
 
+const FONT_HOSTS = [
+  ['Google Fonts', /fonts\.googleapis\.com|fonts\.gstatic\.com/],
+  ['Adobe Fonts', /use\.typekit\.net|p\.typekit\.net/],
+];
+// Fields a form rarely needs, matched on name, id, autocomplete, placeholder, aria-label and label text.
+const ASK_FIELDS = [
+  ['date of birth', /\b(dob|birth|bday|birthday|date.?of.?birth)\b/i],
+  ['street address', /street|address.?line|address1|["'\s]address["'\s]/i],
+  ['gender', /\b(gender|sex)\b/i],
+  ['social security number', /\bssn\b|social.?security/i],
+  ['phone number', /\b(phone|mobile|cell)\b|type=["']tel["']/i],
+];
+function formAsks(forms) {
+  const asks = [];
+  for (const f of forms.slice(0, 12)) {
+    const fields = (f.match(/<(input|select|textarea)[^>]*>/gi) || []).filter((i) => !/type=["'](hidden|submit|button|checkbox|radio)["']/i.test(i));
+    if (!fields.length) continue;
+    const labels = (f.match(/<label[\s\S]*?<\/label>/gi) || []).map(textOf).join(' | ');
+    const blob = (fields.join(' ') + ' ' + labels).replace(/e-?mail[ _-]?address/gi, 'email');
+    const t = textOf(f);
+    const kind = fields.some((i) => /type=["']password["']/i.test(i)) ? 'sign-up'
+      : /checkout|payment|card number|billing|shipping/i.test(blob + ' ' + t) ? 'checkout'
+      : fields.length <= 4 && /subscribe|newsletter|updates|join (the |our )?(list|waitlist)|get (the )?(guide|pdf|download)/i.test(t) ? 'newsletter'
+      : 'contact';
+    // Checkouts need an address and often a phone; contact and booking forms often need a phone. Only flag what is clearly extra.
+    for (const [name, re] of ASK_FIELDS) {
+      if (!re.test(blob)) continue;
+      if (kind === 'checkout' && /street address|phone number/.test(name)) continue;
+      if (kind === 'contact' && /phone number|street address/.test(name)) continue;
+      if (kind === 'sign-up' && name === 'phone number') continue; // often used for sign-in codes
+      asks.push(`${kind}: ${name}`);
+    }
+  }
+  return uniq(asks);
+}
+
 function featuresFromHtml(html, requestBlob) {
   const all = html + '\n' + requestBlob;
   const text = textOf(html);
@@ -378,6 +414,10 @@ function featuresFromHtml(html, requestBlob) {
     kidsWords: /\b(for kids|kids'? (camp|classes?|club|program|activities|games)|children'?s (program|classes?|camp)|for (children|teens)|teen (program|camp|classes?)|ages? \d{1,2}\s?(-|–|to)\s?1[0-7]\b|grades? (k|\d{1,2})\s?(-|–|to))/i.test(text),
     financeWords: /\b(loan|credit score|mortgage|invest(ing|ment) advice|financial advis|tax prep)\b/i.test(text),
     adUtmLinks: hrefs.filter((h) => /utm_source=(facebook|meta|google|tiktok|ig)|gclid|fbclid/i.test(h.href)).length,
+    // Fonts served from a third party's servers send each visitor's IP address there (Munich court, Jan 2022).
+    thirdPartyFonts: matchAll(FONT_HOSTS, all),
+    // What each form asks for beyond what it needs ("newsletter: date of birth").
+    formAsks: formAsks(forms),
     socialLinks: uniq(hrefs.map((h) => h.href).filter((h) => /instagram\.com|tiktok\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|facebook\.com/.test(h))).slice(0, 10),
     googleBusiness: hrefs.some((h) => /^https?:\/\/(g\.page\/|maps\.app\.goo\.gl\/|(www\.)?google\.com\/maps|business\.google\.com|goo\.gl\/maps)/.test(h.href)),
     comingSoon: /coming soon|launching soon|join the waitlist|notify me when|launches on|opening (soon|on)/i.test(text),
@@ -775,6 +815,8 @@ out.areasOn = {
   affiliate: f.affiliateLinks > 0,
   localBusiness: f.addressOnPage || f.googleBusiness,
   eu: f.euro || f.euSignals,
+  thirdPartyFonts: (f.thirdPartyFonts || []).length > 0,
+  formAsks: (f.formAsks || []).length > 0,
   health: f.healthWords,
   kids: f.kidsWords,
   finance: f.financeWords,
