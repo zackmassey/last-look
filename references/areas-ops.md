@@ -77,6 +77,7 @@ Quick pass:
 2. Tags don't fire twice (two GA tags, or GTM plus a hard-coded tag: count `gtag` and `G-` IDs).
 3. A conversion event fires on the thank-you page or after checkout, not just page views.
 4. UTM links planned for the launch posts so the owner can see what worked.
+5. AI assistants as their own channel: in GA4, a custom channel group "AI assistants" where the source matches `chatgpt|openai|perplexity|copilot|gemini|claude`, placed above Referral, so visits from AI answers aren't lumped in with referrals. (Later.)
 
 Sorting: no analytics at all is **Fix this week** (you can't measure launch day without it). Double tags or no conversion event is **Fix this week**.
 

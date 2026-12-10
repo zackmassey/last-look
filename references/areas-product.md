@@ -72,3 +72,28 @@ Quick pass, by asking the bot directly (it's a public widget, so this is like an
 Why: courts and regulators have held businesses to what their chatbots told customers (Moffatt v. Air Canada, 2024). Some states, like California and Utah, also require telling people they're talking to a bot in some situations.
 
 Sorting: a bot that makes up prices or refund terms is **Don't launch yet**, and so is one that follows a hidden instruction while it can take actions (refunds, emails, database changes). Following a hidden instruction with no actions, no AI disclosure, or a leaked prompt is **Fix this week**.
+
+## Can someone break in? (on with logins or sign-ups, a checkout, or an AI chatbot)
+
+The holes attackers try first on AI-built apps. The scan checks what is safe to check from outside; everything that would mean poking at a live login or checkout is read from the code or asked. Never try to break into a live login, checkout or admin, even on the owner's own site.
+
+From the scan (own site only):
+1. `breakIn.openRoutes`: `/admin`, `/dashboard`, `/api/users` and any private-sounding route the page code mentions (`secrets.routeHints`) that answers without a login. A route that is only hidden from the menu is still public. Name the path, never paste what it showed.
+2. `breakIn.supabase.readableWithPublicKey`: tables anyone can read with the key that is in the page. `breakIn.firebase[].openToRead`: a Realtime Database with open read rules. Row contents are never fetched into the report.
+3. Security headers, open CORS, raw errors and session cookies come from the Security and secrets area; don't repeat them here.
+
+From the code (see code-checks.md, "Break-in checks"), one line each in the report:
+4. Swapping an id: can a signed-in user open someone else's record by changing the number in the URL? (Same check as Security and secrets item 9; report it once, here.)
+5. Admin pages and admin API routes check the user's role on the server, not only by hiding the link.
+6. Prices come from the server: the checkout uses a price id or looks the price up, never an amount the browser sends.
+7. Quantities are whole numbers of 1 or more, with a sensible maximum, checked on the server.
+8. Access is unlocked by the payment provider's webhook (signature checked), not by someone landing on the success page.
+9. Forms and inputs are validated on the server, database queries use parameters (no SQL built by joining strings), and user text is never inserted into the page as raw HTML (`dangerouslySetInnerHTML`, `innerHTML`, `v-html`, `{@html}`).
+10. Rate limits on login, sign-up, password reset and AI routes (Security and AI cost areas cover the detail).
+11. Forms that change data and rely on a login cookie have CSRF protection, or the cookie is `SameSite=Lax` or `Strict` and the route only accepts POST with a JSON body.
+12. AI chatbot: hidden-instruction test (AI chatbot answers, item 5) and what the bot is allowed to do.
+
+No code folder: ask at most two yes/no questions, only for the features the site has, for example "Does your checkout take the price from Stripe, or from the page?" and "Do customers get access from the Stripe webhook, or from the thank-you page?". Anything still unknown goes under "Not tested".
+
+Sorting: an admin page or a user list open without a login, a table readable with the public key that holds anything about people, or an open Firebase database is **Don't launch yet**. So are id swapping, a client-set price, negative quantities and access granted by the success page. Missing server-side validation, raw HTML from user input, string-built SQL and no rate limit on login are **Don't launch yet** when they touch accounts or money, otherwise **Fix this week**. Missing CSRF protection is **Fix this week**.
+

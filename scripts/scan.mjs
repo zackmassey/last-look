@@ -210,6 +210,20 @@ async function staticPass() {
   const other = host.startsWith('www.') ? apex : `www.${host}`;
   const otherRes = await get(`https://${other}/`, { redirect: 'follow' });
   out.wwwVariant = { host: other, status: otherRes.status, finalUrl: otherRes.url || null, error: otherRes.error || null };
+  // Redirect chains: every other version of the address should reach the final URL in one 301/308.
+  const hops = async (start) => {
+    const chain = []; let u = start;
+    for (let i = 0; i < 6; i++) {
+      const r = await get(u, { redirect: 'manual', timeout: 10000 });
+      chain.push({ url: u, status: r.status });
+      const loc = r.headers?.location;
+      if (!(r.status >= 300 && r.status < 400) || !loc) break;
+      u = new URL(loc, u).href;
+    }
+    return { start, hops: chain.length - 1, codes: chain.slice(0, -1).map((c) => c.status), final: chain[chain.length - 1]?.url, finalStatus: chain[chain.length - 1]?.status };
+  };
+  out.redirectChains = await Promise.all([`http://${host}/`, `http://${other}/`, `https://${other}/`].map(hops));
+  out.xRobotsTag = (home.headers || {})['x-robots-tag'] || null;
 
   // Files
   const [robots, sitemap, llms, notFound, securityTxt] = await Promise.all([
@@ -217,7 +231,7 @@ async function staticPass() {
     get(`${origin}/last-look-404-check-${Date.now()}`), get(`${origin}/.well-known/security.txt`),
   ]);
   out.files = {
-    robots: { status: robots.status, body: (robots.body || '').slice(0, 3000) },
+    robots: { status: robots.status, body: (robots.body || '').slice(0, 30000) },
     sitemap: { status: sitemap.status, isXml: /<(urlset|sitemapindex)/.test(sitemap.body || ''), isIndex: /<sitemapindex/.test(sitemap.body || ''), urls: ((sitemap.body || '').match(/<loc>/g) || []).length },
     llms: { status: llms.status, length: (llms.body || '').length },
     notFound: { status: notFound.status, looksCustom: notFound.status === 404 && (notFound.body || '').length > 500, rawError: matchAll(RAW_ERROR, notFound.body || '') },
@@ -254,6 +268,8 @@ async function staticPass() {
     const r = await txt(`${s}._domainkey.${apex}`);
     if (r.some((x) => /p=/.test(x))) dkim.push(s);
   }
+  const apexTxt = await txt(apex);
+  out.searchVerification = { googleDns: apexTxt.some((x) => /^google-site-verification=/.test(x)), bingDns: apexTxt.some((x) => /^MS=|msvalidate/i.test(x)) };
   out.dns = { spf, dmarc, mx: mx.map((m) => m.exchange), dkimSelectorsFound: dkim, dkimNote: 'DKIM selectors are guessed from common names; none found does not prove DKIM is missing.' };
 
   out.basics = basicsFromHtml(html);
@@ -280,6 +296,10 @@ function basicsFromHtml(html) {
     og: { title: meta(html, 'og:title'), description: meta(html, 'og:description'), image: meta(html, 'og:image'), url: meta(html, 'og:url') },
     twitterCard: meta(html, 'twitter:card'),
     favicon: icons.length > 0,
+    faviconSizes: uniq(icons.map((i) => attr(i, 'sizes')).filter(Boolean)),
+    verificationMeta: { google: Boolean(meta(html, 'google-site-verification')), bing: Boolean(meta(html, 'msvalidate.01')) },
+    schemaWebSiteName: /"@type"\s*:\s*"WebSite"[\s\S]{0,400}"name"\s*:/.test(html) || /"name"\s*:[^,}]+,[\s\S]{0,200}"@type"\s*:\s*"WebSite"/.test(html),
+    schemaSameAs: ((html.match(/"sameAs"\s*:\s*\[([^\]]*)\]/) || [])[1] || '').split(',').filter((x) => x.trim()).length,
     appleTouchIcon: /apple-touch-icon/i.test(html),
     jsonLdTypes: uniq((html.match(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi) || [])
       .flatMap((s) => (s.match(/"@type"\s*:\s*"([^"]+)"/g) || []).map((x) => x.split('"')[3]))),
@@ -364,7 +384,17 @@ async function secretScan(html, extraScripts = []) {
     .filter(Boolean).map((s) => new URL(s, origin).href).filter((s) => new URL(s).hostname.endsWith(apex)).slice(0, 40);
   const findings = [];
   const publicKeys = [];
+  const supa = { url: null, key: null };
+  const routeHints = new Set();
+  const firebaseDbs = new Set();
   const scan = (body, where) => {
+    // Where the app talks to Supabase or Firebase, and which private-sounding routes it knows about.
+    const su = body.match(/https:\/\/[a-z0-9]{20}\.supabase\.co/);
+    if (su && !supa.url) supa.url = su[0];
+    const pk = body.match(/\bsb_publishable_[A-Za-z0-9_-]{20,}/);
+    if (pk && !supa.key) supa.key = pk[0];
+    for (const m of body.match(/https:\/\/[a-z0-9-]+(-default-rtdb)?\.(firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)/g) || []) firebaseDbs.add(m);
+    for (const m of body.match(/["'`](\/(?:admin|dashboard|internal|manage|staff|backoffice|superuser|moderator|api\/admin|api\/internal|api\/users)(?:\/[a-z0-9_-]+)?)["'`]/gi) || []) routeHints.add(m.slice(1, -1).toLowerCase());
     for (const [name, re] of SECRETS) {
       const m = body.match(re);
       if (m) findings.push({ type: name, where, sample: m[0].slice(0, 8) + '…' + m[0].slice(-4) });
@@ -374,7 +404,7 @@ async function secretScan(html, extraScripts = []) {
       try {
         const payload = JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
         if (payload.role === 'service_role') findings.push({ type: 'Supabase service_role key (full database access)', where, sample: jwt.slice(0, 10) + '…' });
-        else if (payload.role === 'anon') publicKeys.push('Supabase anon key (fine only if Row Level Security is on for every table)');
+        else if (payload.role === 'anon') { publicKeys.push('Supabase anon key (fine only if Row Level Security is on for every table)'); if (!supa.key) supa.key = jwt; }
       } catch { /* not a JWT we can read */ }
     }
     if (AI_DIRECT.test(body) && /authorization|x-api-key|bearer/i.test(body)) findings.push({ type: 'AI API called straight from the browser with an auth header', where, sample: '' });
@@ -384,7 +414,8 @@ async function secretScan(html, extraScripts = []) {
     const r = await get(s, { timeout: 12000 });
     if (r.body) scan(r.body, s.replace(origin, ''));
   }
-  return { scriptsScanned: srcs.length + 1, findings, publicKeys: uniq(publicKeys) };
+  if (supa.key && /^sb_publishable_/.test(supa.key)) publicKeys.push('Supabase publishable key (fine only if Row Level Security is on for every table)');
+  return { scriptsScanned: srcs.length + 1, findings, publicKeys: uniq(publicKeys), _supabase: supa, routeHints: [...routeHints].slice(0, 20), firebaseDbs: [...firebaseDbs] };
 }
 
 async function checkLinks(html) {
@@ -628,7 +659,8 @@ out.apiProbe = { cors: [], rawErrors: [] };
     const h = Object.fromEntries(Object.entries(r.headers || {}).map(([k, v]) => [k.toLowerCase(), v]));
     const acao = h['access-control-allow-origin'] || null;
     const creds = (h['access-control-allow-credentials'] || '') === 'true';
-    if (acao === '*' || acao === FAKE_ORIGIN) out.apiProbe.cors.push({ path: new URL(u).pathname, allowOrigin: acao === FAKE_ORIGIN ? 'echoes any site' : '*', withCredentials: creds });
+    // The made-up path only tests for raw errors: a 404 that allows any origin exposes nothing.
+    if (!u.includes('last-look-check-') && (acao === '*' || acao === FAKE_ORIGIN)) out.apiProbe.cors.push({ path: new URL(u).pathname, allowOrigin: acao === FAKE_ORIGIN ? 'echoes any site' : '*', withCredentials: creds });
     const raw = matchAll(RAW_ERROR, r.body || '');
     if (raw.length) out.apiProbe.rawErrors.push({ path: new URL(u).pathname, status: r.status, kinds: raw });
     // One malformed request to each real endpoint, only on the user's own site.
@@ -641,6 +673,70 @@ out.apiProbe = { cors: [], rawErrors: [] };
   if (out.files?.notFound?.rawError?.length) out.apiProbe.rawErrors.push({ path: '404 page', status: out.files.notFound.status, kinds: out.files.notFound.rawError });
   out.apiProbe.sessionCookiesWeak = (out.cookieFlags || []).filter((c) => c.session && (!c.httpOnly || !c.secure || c.sameSite === 'None'));
 }
+// robots.txt: which named crawlers are shut out of the whole site. Search crawlers and AI
+// search crawlers matter for being found; training crawlers are the owner's call.
+{
+  const body = out.files?.robots?.body || '';
+  const groups = []; let cur = null;
+  for (const raw of body.split(/\r?\n/)) {
+    const line = raw.replace(/#.*/, '').trim(); if (!line) continue;
+    const [k, ...rest] = line.split(':'); const v = rest.join(':').trim(); const key = k.trim().toLowerCase();
+    if (key === 'user-agent') { if (!cur || cur.rules.length) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); }
+    else if (cur && (key === 'disallow' || key === 'allow')) cur.rules.push({ key, v });
+  }
+  const blocksAll = (g) => g.rules.some((r) => r.key === 'disallow' && r.v === '/') && !g.rules.some((r) => r.key === 'allow' && r.v === '/');
+  const SEARCH = ['googlebot', 'bingbot', 'oai-searchbot', 'perplexitybot', 'claude-searchbot', 'applebot', 'duckduckbot'];
+  const TRAINING = ['gptbot', 'claudebot', 'google-extended', 'ccbot', 'anthropic-ai', 'applebot-extended', 'bytespider', 'meta-externalagent'];
+  const star = groups.find((g) => g.agents.includes('*'));
+  const blocked = (bot) => { const g = groups.find((x) => x.agents.includes(bot)); return g ? blocksAll(g) : Boolean(star && blocksAll(star)); };
+  out.robotsBlocks = { search: SEARCH.filter(blocked), training: TRAINING.filter(blocked), listsSitemap: /^\s*sitemap:/im.test(body), cloudflareManaged: /cloudflare managed|content-signal/i.test(body) };
+}
+
+// Break-in probe (own site only): private-sounding routes that answer without a login, and
+// database rules that let the public key read tables. GET only; row contents are never kept.
+out.breakIn = { openRoutes: [], routesChecked: 0, supabase: null, firebase: [] };
+if (!PUBLIC) {
+  const LOGIN = /type=["']?password|sign ?in|log ?in|login|unauthori[sz]ed|forbidden|access denied/i;
+  const ADMINISH = /\badmin\b|dashboard|all users|manage users|delete user|\borders\b|\brevenue\b|\brefund\b|"email"\s*:/i;
+  const paths = uniq(['/admin', '/dashboard', '/api/admin', '/api/users', '/internal', '/manage', ...(out.secrets?.routeHints || [])]).slice(0, 14);
+  const home = await get(origin + '/', { timeout: 12000 });
+  const homeLen = (home.body || '').length;
+  for (const p of paths) {
+    const r = await get(origin + p, { timeout: 10000 });
+    out.breakIn.routesChecked++;
+    if (r.status !== 200 || !r.body) continue;
+    const body = r.body;
+    const finalPath = (() => { try { return new URL(r.url).pathname; } catch { return p; } })();
+    if (finalPath !== p && finalPath !== p + '/') continue; // redirected (usually to a login)
+    if (LOGIN.test(body.slice(0, 20000))) continue;
+    // A single-page app returns its shell for every path; only flag JSON, or HTML that differs from home and reads like an admin screen.
+    const isJson = /^\s*[{[]/.test(body);
+    const isShell = !isJson && Math.abs(body.length - homeLen) < 200;
+    if (isShell) continue;
+    if (isJson ? /"(email|role|is_admin|password|phone|address|stripe_customer)"\s*:/i.test(body) : ADMINISH.test(textOf(body).slice(0, 5000))) {
+      out.breakIn.openRoutes.push({ path: p, kind: isJson ? 'JSON with user fields' : 'admin-looking page', bytes: body.length });
+    }
+  }
+  const supa = out.secrets?._supabase;
+  if (supa?.url && supa?.key) {
+    const h = { apikey: supa.key, authorization: `Bearer ${supa.key}`, accept: 'application/openapi+json' };
+    const spec = await get(`${supa.url}/rest/v1/`, { timeout: 12000, headers: h });
+    let tables = [];
+    try { tables = Object.keys(JSON.parse(spec.body || '{}').paths || {}).map((k) => k.replace(/^\//, '')).filter((k) => k && !k.startsWith('rpc/')); } catch { /* no spec */ }
+    const readable = [];
+    for (const t of tables.slice(0, 25)) {
+      const r = await get(`${supa.url}/rest/v1/${encodeURIComponent(t)}?select=*&limit=1`, { timeout: 10000, headers: { apikey: supa.key, authorization: `Bearer ${supa.key}`, accept: 'application/json' } });
+      let n = 0; try { n = JSON.parse(r.body || '[]').length || 0; } catch { /* not json */ }
+      if (r.status === 200 && n > 0) readable.push(t); // contents are not kept
+    }
+    out.breakIn.supabase = { project: supa.url.replace('https://', ''), tablesListed: tables.length, readableWithPublicKey: readable };
+  }
+  for (const db of out.secrets?.firebaseDbs || []) {
+    const r = await get(`${db}/.json?shallow=true`, { timeout: 10000 });
+    out.breakIn.firebase.push({ db: db.replace('https://', ''), openToRead: r.status === 200 && !/permission denied/i.test(r.body || '') && (r.body || 'null').trim() !== 'null' });
+  }
+}
+if (out.secrets) delete out.secrets._supabase;
 delete out.html;
 delete out.headers;
 // Derived switches: which areas the report may talk about

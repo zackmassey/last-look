@@ -30,12 +30,12 @@ Every finding in the report has to trace back to something the site has. This fi
 | `areasOn.adPixels` or ad UTM links | Ads readiness, Cookie management, State privacy laws (sharing for ads counts as a "sale" or "share" in most state laws) |
 | `areasOn.sessionReplay` | Cookie management (wiretap risk is highest here) |
 | `areasOn.chat` | Cookie management (chat widgets record conversations), Support |
-| `areasOn.aiChat` or an AI chatbot found in the code | AI chatbot answers, AI cost and abuse limits |
+| `areasOn.aiChat` or an AI chatbot found in the code | AI chatbot answers, AI cost and abuse limits, Can someone break in? |
 | `areasOn.aiInBrowser` or AI SDKs in the code | AI cost and abuse limits, Security and secrets |
-| `areasOn.payments` | Pricing page, Payments and tax, Refunds and receipts, Email deliverability, Launch-day load |
+| `areasOn.payments` | Pricing page, Payments and tax, Refunds and receipts, Email deliverability, Launch-day load, Can someone break in? |
 | `areasOn.subscriptions` | Subscriptions (auto-renewal laws), Refunds and receipts |
 | `areasOn.pricing` without payments | Pricing page only |
-| `areasOn.accounts` | Onboarding, Email deliverability, Backups and uptime, Launch-day load, AI cost and abuse limits (signup abuse), State privacy laws (account data) |
+| `areasOn.accounts` | Onboarding, Can someone break in?, Email deliverability, Backups and uptime, Launch-day load, AI cost and abuse limits (signup abuse), State privacy laws (account data) |
 | `areasOn.newsletter` | Email marketing, Email deliverability |
 | `areasOn.reviews` | Reviews and claims |
 | `areasOn.claims` | Reviews and claims |
@@ -45,6 +45,7 @@ Every finding in the report has to trace back to something the site has. This fi
 | `areasOn.health` | State privacy laws (health data rules, see laws.md) |
 | `areasOn.kids` and the site seems aimed at children | State privacy laws (children's rules, see laws.md) |
 | `areasOn.media` | Image, font and music rights (only flag when the images look like stock, AI-made or a brand's assets, or the code loads paid fonts; skip if the owner clearly made them) |
+| `breakIn.openRoutes` or `breakIn.supabase.readableWithPublicKey` not empty, or `breakIn.firebase` open | Can someone break in? (even with no logins seen on the page) |
 | `areasOn.launchSoon`, or the user mentions a launch date | Launch day |
 | Code has a database, API routes, a server or cron jobs | Backups and uptime, Launch-day load, Security and secrets (code checks) |
 | A different site is live on the domain than the one being built | Rebuild mode (`rebuild.md`) |

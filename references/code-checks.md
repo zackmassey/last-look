@@ -26,6 +26,15 @@ A scan sees what a visitor sees. The code shows what's behind it. Run these quie
 - AI features with tools: list what the model can do (send email, issue refunds, query the database, call other APIs). Anything that changes data or spends money should need a server-side check or a person, not just the model's say-so. Text the model reads from outside (uploaded files, web pages, emails, other users' messages) can carry hidden instructions; it should be passed as data, and the model's output should never be run as code or SQL.
 - AI routes: max tokens set, user input length capped, a per-user or per-IP limit.
 
+## Break-in checks (with logins, a checkout or an AI chatbot)
+- Admin: every admin page and `/api/admin*` route checks the role on the server (`if (user.role !== 'admin') return 403`, middleware, or an RLS policy). A check only in the component that renders the menu doesn't count.
+- Price: find the checkout route. It must create the session from a price id (`price: 'price_...'`) or look the amount up on the server. `unit_amount: body.price`, `amount: req.body.total` or a price read from the query string means anyone can set their own price.
+- Quantity: the server checks it's an integer from 1 to a sensible maximum. A missing check lets someone order -5 and get a credit, or 0 and get it free.
+- Success page: access, downloads, credits or "paid" status are granted in the webhook handler (signature verified), not on `/success`, `/thank-you` or by a `?paid=true` or `session_id` the page trusts without asking the payment provider.
+- Injection: queries use parameters or the ORM (no `` `select ... ${id}` `` or `'...' + input`); user text never goes into `dangerouslySetInnerHTML`, `innerHTML`, `v-html` or `{@html}` without a sanitizer; file paths are never built from user input.
+- CSRF: routes that change data and rely on a cookie session use the framework's CSRF protection, or SameSite=Lax/Strict cookies plus POST-only with JSON bodies.
+- Login: rate limit or lockout on login and password reset; the error message doesn't say whether the email exists.
+
 ## Ops
 - Error tracking set up (Sentry, LogRocket, Highlight, PostHog, Bugsnag).
 - Robots: no `noindex` or `Disallow: /` left from staging in `robots.txt`, `next.config`, `astro.config` or meta tags for production.

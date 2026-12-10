@@ -22,7 +22,7 @@ The person running this is usually a business owner or marketer. Many of them bu
 
 ## Step 2: Scan
 
-Run the scanner. It only reads: it never submits a form, logs in or buys anything. The only thing it clicks is a cookie banner's Reject button, to see what still loads. It also sends a few GET requests to the site's own API calls (one with a deliberately broken id) to see whether they answer any website or leak raw errors; nothing is written.
+Run the scanner. It only reads: it never submits a form, logs in or buys anything. The only thing it clicks is a cookie banner's Reject button, to see what still loads. It also sends a few GET requests to the site's own API calls (one with a deliberately broken id) to see whether they answer any website or leak raw errors, asks for a few private-sounding paths (`/admin`, `/api/users` and any the page code mentions) to see if they open without a login, and, if the page carries a Supabase or Firebase public key, checks whether tables can be read with it (it counts rows, never keeps them). Nothing is written.
 
 ```bash
 node <skill-dir>/scripts/scan.mjs <url> --out .last-look/scan.json
@@ -30,7 +30,7 @@ node <skill-dir>/scripts/scan.mjs <url> --out .last-look/scan.json
 
 - It takes 1 to 3 minutes. It needs Node 18+. With Playwright installed it also tests trackers, cookie consent, Global Privacy Control, mobile layout and speed. Without Playwright it runs in fetch mode and lists what it skipped in `skipped`. If Playwright is missing, offer once to install it (`npm i -D playwright && npx playwright install chromium`); if the user says no, carry on and mark those checks "not tested".
 - If Lighthouse or axe is already installed, you may run it for extra speed and accessibility numbers. Don't install anything without asking.
-- **Someone else's site** (a competitor, a site they're curious about): add `--public`. It skips the private-file probes and the broken-id request, and never clicks anything. In the report, say it's a public read, drop the "Paste this into your AI builder" lines, and title the questions section "Things only the owner can answer".
+- **Someone else's site** (a competitor, a site they're curious about): add `--public`. It skips the private-file probes, the broken-id request, the private-path and database checks, and never clicks anything. In the report, say it's a public read, drop the "Paste this into your AI builder" lines, and title the questions section "Things only the owner can answer".
 - **Make sure the code is what's live.** Before reading code, run `git status` and compare the checked-out branch with the default branch on the remote (`git fetch` is read-only; never pull, switch or reset). If the folder is behind what's deployed, read the default branch with `git show origin/<branch>:<path>` and say so in the report.
 - If there's a code folder, also read the code for the checks in `references/code-checks.md`. Code checks catch what a scan can't: secrets in the repo, open database rules, one customer reading another's data, missing rate limits, AI spending caps. Check the dependencies are real with `node <skill-dir>/scripts/check-packages.mjs <code-folder>`.
 

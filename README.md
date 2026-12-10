@@ -4,7 +4,7 @@
 
 It asks one question (what state your business is in), scans your site, works out what your site actually has (forms, phone fields, checkout, subscriptions, logins, pixels, chat, AI), and then checks only those things. You get a score out of 100 and a plain-English list: what to fix before launch, what to fix this week, and what can wait.
 
-It looks at 35 areas, including leaks and exposed keys, whether one customer can see another's data, packages your AI made up, whether your forms actually reach you, SEO and AI search, speed, mobile, accessibility, payments, email deliverability, who owns your accounts, cookie consent, and the US state laws that apply to the features you have.
+It looks at 36 areas, including leaks and exposed keys, whether someone can break in (open admin pages, another customer's data, prices set in the browser), packages your AI made up, whether your forms actually reach you, SEO and AI search, speed, mobile, accessibility, payments, email deliverability, who owns your accounts, cookie consent, and the US state laws that apply to the features you have.
 
 ## What you need
 
