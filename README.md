@@ -26,7 +26,7 @@ You get back:
 | Your site | Pages and copy, lead paths, lead follow-up, SEO and AI search, local listings, share previews, speed and images, mobile, accessibility, links and 404s |
 | Your product | Pricing page, payments and tax, refunds and receipts, onboarding, support, email deliverability, AI chatbot answers, can someone break in? |
 | Behind the scenes | Ownership and access, security and secrets, AI cost and abuse limits, domain and DNS, backups and uptime, launch-day load, analytics, ads readiness |
-| Is it legal | Privacy policy, cookie management, state privacy laws, EU visitors, text and call consent, subscriptions, reviews and claims, image, font and music rights, email marketing |
+| Is it legal | Privacy policy and terms, cookie management, state privacy laws, EU visitors, text and call consent, subscriptions, reviews and claims, image, font and music rights, email marketing |
 | Launch day | Baseline numbers, who's watching, a rollback plan |
 
 Rebuilding a site that already brings in customers? Last Look scans the old one too and checks the new one still does everything the old one did (pages, forms, phone links, redirects).

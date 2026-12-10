@@ -91,11 +91,13 @@ Sorting: sideways scrolling or a menu that doesn't open is **Don't launch yet**.
 
 Quick pass: images without alt (`basics.images.missingAlt`), form fields without labels, color contrast on the hero and buttons (look at the screenshot; body text needs 4.5:1), keyboard focus visible (tab through the home page with Playwright if available), `basics.lang` set, video has captions.
 
+Overlay widgets (`features.accessibilityOverlay`: accessiBe, UserWay, AudioEye, EqualWeb and similar): an overlay doesn't make a site accessible and doesn't stop lawsuits. Sites running one still get sued, many disabled users block them, and in 2025 the FTC ordered accessiBe to pay $1 million for claiming its widget made sites compliant. Say this plainly when one is found: keep it if they like the features, but fix the real issues in the code, and remove any "fully ADA compliant" claim that rests on the widget.
+
 Deep pass: if `npx @axe-core/cli` or Lighthouse is already installed, run it and fold in the serious and critical issues only.
 
 Why it matters: in the US, ADA demand letters and lawsuits over websites run into the thousands each year, and small businesses get most of them. California's Unruh Act adds $4,000 per violation. See laws.md.
 
-Sorting: unlabeled form fields, missing alt on images that carry meaning, or very low contrast on main text and buttons is **Fix this week**. If the site sells to the public in CA or NY, raise contrast and labels to **Don't launch yet**. Everything else is **Later**.
+Sorting: unlabeled form fields, missing alt on images that carry meaning, or very low contrast on main text and buttons is **Fix this week**. If the site sells to the public in CA or NY, raise contrast and labels to **Don't launch yet**. An overlay with a "compliant" claim is **Fix this week**; an overlay alone is a note on the other items, not a finding. Everything else is **Later**.
 
 ## Links and 404s (always on)
 

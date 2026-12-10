@@ -2,7 +2,7 @@
 
 Read laws.md alongside this file. Every legal finding names the feature that triggers it and the law, labels it **Applies** or **Might apply**, and links the source. Laws that don't apply stay out of the report. This is a checklist to take to a lawyer, not legal advice, and the report says so.
 
-## Privacy policy (on when the site collects anything: a form, tracker, login, checkout or newsletter)
+## Privacy policy and terms (privacy policy on when the site collects anything: a form, tracker, login, checkout or newsletter; terms on with accounts, payments, uploads or an AI chatbot)
 
 Quick pass:
 1. A privacy policy is linked from every page, usually the footer (`features.legalLinks.privacy`). California's CalOPPA requires one for any commercial site that collects personal info from Californians, at any size, and Delaware and Nevada have similar rules.
@@ -14,9 +14,17 @@ Quick pass:
 7. Promises match the code. When the policy or the page promises something ("uploads are deleted after 30 days", "we never store your files", "we don't keep chat logs"), the code pass looks for what makes it true: a delete job, a storage lifecycle rule, a TTL. A promise with nothing behind it is a false statement.
 8. Forms ask only for what they need (`features.formAsks`, listed as "form type: field"). A newsletter that asks for a date of birth, a gender, a street address or a phone number, or any form that asks for a Social Security number without a clear reason, collects data the business then has to protect, disclose and delete on request. Less data means fewer laws apply and less to lose in a breach. A date of birth or an age question also turns COPPA on if a child answers it. Say which field to drop.
 
+9. A way to ask for your data or delete it actually exists (`features.deletePath`, `features.privacyEmail`): a "Delete my account" button in the account, a privacy request form, or a privacy email that works. A policy that promises deletion with no way to ask is a promise nobody can use. State privacy laws give 45 days to answer a request. With accounts, check the delete button really deletes (or ask).
+
+Terms of service (`areasOn.terms`):
+10. Terms are linked (`features.legalLinks.terms`) and written for this business: its name, what it sells, its state for the governing law. Copied templates often name another company.
+11. People actually agree to them (`features.formsWithoutTermsAgree` lists sign-up and checkout forms with no agreement line). Courts enforce terms when the button says something like "By creating an account you agree to the Terms" with a link right next to it, or a checkbox. A footer link alone usually isn't enough (Berman v. Freedom Financial Network, 9th Cir. 2022).
+12. They cover what this product does: who owns what users post or upload, what users may not do, refunds and cancelling (matching the refund policy), limits on liability, and, with AI features, that answers can be wrong and aren't professional advice.
+13. With file uploads or user posts (`areasOn.uploads`): a way to report stolen work, and a DMCA agent registered with the US Copyright Office ($6, renewed every 3 years at dmca.copyright.gov). Without it, the owner loses the safe harbor that protects them when a user uploads someone else's work. Ask if it's done.
+
 Deep pass: if a state privacy law applies (see below), the policy needs that law's sections: categories collected, purposes, who it's shared with, whether data is "sold" or "shared" for ads, rights and how to use them, an appeal process, and a contact. Many AI-generated policies are copied templates naming the wrong business or state: check the business name and contact in it.
 
-Sorting: no privacy policy while collecting data is **Don't launch yet**. A policy that contradicts what the site does is **Don't launch yet**, and so is data sent to an AI provider or other outside service that the policy doesn't name, or a deletion promise with nothing in the code behind it. A Social Security number asked for with no clear need is **Don't launch yet**; other fields a form doesn't need are **Fix this week**. Missing state-law sections when that law Applies is **Don't launch yet**; when it Might apply, **Fix this week**.
+Sorting: no privacy policy while collecting data is **Don't launch yet**. A policy that contradicts what the site does is **Don't launch yet**, and so is data sent to an AI provider or other outside service that the policy doesn't name, or a deletion promise with nothing in the code behind it. A Social Security number asked for with no clear need is **Don't launch yet**; other fields a form doesn't need are **Fix this week**. No way to ask for deletion when the policy promises it is **Fix this week**. Accounts or payments with no terms at all, or a sign-up or checkout with no agreement line, is **Fix this week**; no DMCA agent with user uploads is **Fix this week**. Missing state-law sections when that law Applies is **Don't launch yet**; when it Might apply, **Fix this week**.
 
 ## Cookie management (on with any tracker, ad pixel, session replay or chat widget)
 
@@ -24,7 +32,7 @@ This area is tested live, not guessed. The scan loads the site fresh, records wh
 
 Quick pass:
 1. **Trackers before consent** (`trackersBeforeConsent`; consent-denied Google pings are listed apart in `consentModeDeniedBeforeConsent` and are not a finding). For US-only sites, analytics before consent is common and allowed in most states, but ad pixels and session replay before any notice carry wiretap-lawsuit risk (see laws.md, "Wiretap and pixel lawsuits"). For sites with EU or UK visitors, nothing but strictly necessary cookies may load before consent.
-2. **A banner exists when it should** (`consentBanner.found` and its `text`, `features.consentTool`). Needed when ad pixels, session replay or chat recording run, or when EU visitors are expected.
+2. **A banner exists when it should** (`consentBanner.found` and its `text`, `features.consentTool`). Needed when ad pixels, session replay or chat recording run, or when EU visitors are expected. A banner alone protects nothing: the lawsuits are about what fires the second the page opens, before anyone clicks. Judge by item 1 and item 4, not by whether a banner shows.
 3. **Reject is as easy as Accept** (`consentBanner.reject` vs `.accept`): Reject on the first layer, similar size and weight. "Accept" plus a buried "Manage settings" is a dark pattern under California's rules and the GDPR.
 4. **Reject actually works** (`trackersAfterReject`, `trackingCookiesAfterReject`). Any ad pixel or session replay still firing after Reject, or a tracking cookie (`_ga`, `_fbp`, `_gcl_`...) set after Reject, is the worst result here: the site says one thing and does another. Google tags that keep sending pings marked as consent-denied (`consentModeDeniedAfterReject`, Google Consent Mode) are not a failure: say they run in cookieless mode and move on. Google Tag Manager loading by itself is not a tracker firing; judge by what it sends.
 5. **Global Privacy Control is honored** (`gpc.adPixelsWithGpcOn`). In the 12 states that require it (laws.md), ad pixels should not fire for a visitor sending GPC, without them clicking anything.

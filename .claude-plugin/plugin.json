@@ -1,6 +1,6 @@
 {
   "name": "last-look",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "The pre-launch check for your website. Finds what your site actually has, checks only that, and gives you a score out of 100 and a plain-English fix list.",
   "author": { "name": "Zack Massey", "url": "https://zackmassey.com" },
   "homepage": "https://zackmassey.com/get/last-look",

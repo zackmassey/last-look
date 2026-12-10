@@ -9,8 +9,11 @@ Quick pass:
 2. It's clear what's included at each price, and what happens after paying.
 3. Taxes, shipping and fees are stated, or the page says they're added at checkout.
 4. A short FAQ answers the top objections (cancel, refund, how long it takes).
+5. **The full price up front** (`features.addedFees`). California has required the total price, with every mandatory fee, in the first price shown since July 1, 2024 (SB 478), for any business selling to Californians; the FTC rule does the same for event tickets and short-term stays. Taxes and real shipping costs can be added later; a "service fee" or "processing fee" can't. Walk the checkout and compare the first price with the total.
+6. **Honest discounts** (`features.strikePrices`). A struck-through "was $199" must be a price the item actually sold at, recently and for a real stretch of time (FTC Guides Against Deceptive Pricing, 16 CFR 233; California and other states have the same rule). AI builders often invent these.
+7. **Real countdowns** (`features.countdownWords`). Reload the page or open it in a private window: a timer that starts over, or "only 3 left" that never changes, is a fake deadline, which the FTC treats as a deceptive practice.
 
-Sorting: a price that doesn't match checkout is **Don't launch yet** (that's a chargeback and a complaint waiting to happen). The rest is **Fix this week**.
+Sorting: a price that doesn't match checkout is **Don't launch yet** (that's a chargeback and a complaint waiting to happen), and so is a fee added at checkout that wasn't in the first price when the site sells to Californians. A made-up "was" price or a timer that resets is **Don't launch yet**. The rest is **Fix this week**.
 
 ## Payments and tax (on with a payment provider)
 

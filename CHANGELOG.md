@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (December 2026)
+
+- First-run setup: Last Look guesses your state from the site (business schema, the address on the page, the governing-law line in your terms), asks you once to confirm, and saves it to `.last-look/profile.json`. Later runs don't ask. `/last-look setup` changes it.
+- Terms of service: checked when the site has accounts, payments, uploads or an AI chatbot, including whether sign-up and checkout forms actually ask people to agree (a footer link alone usually doesn't hold up).
+- Honest prices: fees added at checkout that weren't in the first price (California SB 478), struck-through "was" prices, and countdowns that reset.
+- Accessibility overlays (accessiBe, UserWay and others) are named, with why they don't make a site compliant.
+- A real way to ask for your data or delete it, not just a promise in the policy.
+- Ask-the-owner items: a DMCA agent when users can upload, a trademark search on a new name, and a breach plan when there's customer data.
+- Cookie management now says it plainly: a banner alone protects nothing, what fires before the click is what gets sued.
+
 ## 1.1.0 (December 2026)
 
 - Fonts loaded from Google's or Adobe's servers are flagged for sites with EU visitors (Munich court, 2022), with the free fix: host them yourself.

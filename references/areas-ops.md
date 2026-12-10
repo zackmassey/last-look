@@ -9,8 +9,10 @@ Quick pass:
 2. Hosting, code repository, analytics, ad accounts and email service in the business's account, not a freelancer's or the AI builder's free workspace. (Ask.)
 3. `features.builder` shows Lovable, Bolt, Replit, Framer, Webflow or Wix: can the code or site be exported if they leave? Say what each one allows if you know; otherwise tell them to check before they depend on it.
 4. At least two people can log in to the domain and hosting, so one person leaving or getting locked out doesn't take the business offline.
+5. **The name is theirs to use.** For a new brand or product name, search it in the USPTO trademark database (tmsearch.uspto.gov) for the same kind of business before printing anything or buying ads. Renaming after launch costs far more than a ten-minute search. (Ask if it's been done; give the link.)
+6. **A breach plan,** with accounts, payments or a customer list: one line saying who they'd call and what they'd do if customer data leaked (every US state has a breach notice law, many with 30 to 60 day deadlines). Where the customer list lives and who can export it. (Ask.)
 
-Sorting: domain or hosting in someone else's name is **Don't launch yet** (they can hold the business hostage, even by accident). No export path is **Fix this week**.
+Sorting: domain or hosting in someone else's name is **Don't launch yet** (they can hold the business hostage, even by accident). No export path, no name search on a new brand, or no breach plan with customer data is **Fix this week**.
 
 ## Security and secrets (always on)
 

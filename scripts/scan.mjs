@@ -316,6 +316,22 @@ function basicsFromHtml(html) {
   };
 }
 
+const US_STATES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' };
+// Clues to the business's home state, each with where it came from. The skill confirms the guess with the user; it never decides alone.
+function stateHints(html, text) {
+  const hints = [];
+  const byName = (n) => Object.values(US_STATES).find((v) => v.toLowerCase() === n.toLowerCase());
+  const region = (html.match(/"addressRegion"\s*:\s*"([^"]{2,30})"/) || [])[1];
+  if (region) { const st = US_STATES[region.toUpperCase()] || byName(region); if (st) hints.push(`${st} (business schema)`); }
+  const law = (text.match(/laws? of the (?:state|commonwealth) of ([A-Z][a-z]+(?: [A-Z][a-z]+)?)/) || [])[1];
+  if (law && byName(law)) hints.push(`${byName(law)} (governing-law line)`);
+  for (const m of text.matchAll(/,\s*([A-Z]{2})\s+\d{5}(?:-\d{4})?\b/g)) if (US_STATES[m[1]]) hints.push(`${US_STATES[m[1]]} (address on the page)`);
+  return uniq(hints).slice(0, 4);
+}
+const OVERLAYS = [
+  ['accessiBe', /acsbapp\.com|accessibe\.com/], ['UserWay', /userway\.org/], ['AudioEye', /audioeye\.com/],
+  ['EqualWeb', /equalweb\.com/], ['Recite Me', /reciteme\.com/], ['Max Access', /maxaccess\.io/], ['Accessibility Adapter', /accessibilityadapter\.com/],
+];
 const FONT_HOSTS = [
   ['Google Fonts', /fonts\.googleapis\.com|fonts\.gstatic\.com/],
   ['Adobe Fonts', /use\.typekit\.net|p\.typekit\.net/],
@@ -418,6 +434,20 @@ function featuresFromHtml(html, requestBlob) {
     thirdPartyFonts: matchAll(FONT_HOSTS, all),
     // What each form asks for beyond what it needs ("newsletter: date of birth").
     formAsks: formAsks(forms),
+    // Sign-up and checkout forms with no "By signing up you agree to the Terms" line and link (click-to-agree).
+    formsWithoutTermsAgree: uniq(forms.filter((f) => /type=["']password["']|card number|checkout|place order|pay now|subscribe now|start (my |your )?(free )?trial/i.test(f))
+      .filter((f) => !(/(agree|accept|consent)[\s\S]{0,160}terms|terms[\s\S]{0,80}(agree|accept)/i.test(textOf(f)) && /href=["'][^"']*(terms|tos|conditions)/i.test(f)))
+      .map((f) => (/type=["']password["']/i.test(f) ? 'sign-up' : 'checkout'))),
+    accessibilityOverlay: matchAll(OVERLAYS, all),
+    // Price tricks worth a human look: struck-through "was" prices, countdowns, fees added on top.
+    strikePrices: (html.match(/<(s|del|strike)\b[^>]*>[^<]{0,40}[$€£]\s?\d[^<]{0,20}<\/(s|del|strike)>/gi) || []).length + (text.match(/\b(was|regularly|reg\.|compare at)\s*[$€£]\s?\d/gi) || []).length,
+    countdownWords: /offer ends in|sale ends in|ends in \d{1,2}\s?(h|hours|:)|only \d+ (left|spots? left|seats? left)|price goes up in|\d{1,2}:\d{2}:\d{2}\s*(left|remaining)/i.test(text),
+    addedFees: uniq((text.match(/\b(service|convenience|processing|booking|handling|platform|admin(istrative)?|resort|cleaning) fees?\b/gi) || []).map((x) => x.toLowerCase())).slice(0, 5),
+    // A way to ask for your data or have it deleted.
+    deletePath: hrefs.some((h) => /delete (my |your )?(account|data)|privacy request|data (subject )?request|your privacy choices|request (my|your) data/i.test(h.text + ' ' + h.href)) || /delete (my |your )?account|request (deletion|to delete)/i.test(text),
+    privacyEmail: uniq(hrefs.filter((h) => /^mailto:(privacy|dpo|data|legal)@/i.test(h.href)).map((h) => h.href.replace(/\?.*/, ''))),
+    stateHints: stateHints(html, text),
+    fileUploads: (html.match(/<input[^>]+type=["']file["']/gi) || []).length,
     socialLinks: uniq(hrefs.map((h) => h.href).filter((h) => /instagram\.com|tiktok\.com|x\.com|twitter\.com|linkedin\.com|youtube\.com|facebook\.com/.test(h))).slice(0, 10),
     googleBusiness: hrefs.some((h) => /^https?:\/\/(g\.page\/|maps\.app\.goo\.gl\/|(www\.)?google\.com\/maps|business\.google\.com|goo\.gl\/maps)/.test(h.href)),
     comingSoon: /coming soon|launching soon|join the waitlist|notify me when|launches on|opening (soon|on)/i.test(text),
@@ -817,6 +847,10 @@ out.areasOn = {
   eu: f.euro || f.euSignals,
   thirdPartyFonts: (f.thirdPartyFonts || []).length > 0,
   formAsks: (f.formAsks || []).length > 0,
+  terms: f.passwordInputs > 0 || f.loginSignup.length > 0 || f.payments.length > 0 || (f.fileUploads || 0) > 0 || f.chat.some((c) => /AI/.test(c)),
+  overlay: (f.accessibilityOverlay || []).length > 0,
+  priceTricks: (f.strikePrices || 0) > 0 || f.countdownWords || (f.addedFees || []).length > 0,
+  uploads: (f.fileUploads || 0) > 0,
   health: f.healthWords,
   kids: f.kidsWords,
   finance: f.financeWords,
