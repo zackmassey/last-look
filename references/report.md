@@ -13,7 +13,7 @@ Simple and visible, so owners trust it and can compare runs.
 - Any live secret key, exposed `.env`, or open database caps the score at 39 until fixed, however clean the rest is.
 - Group scores use the same math on that group's findings only. Show only groups that are on.
 
-Grades to print next to the score: 90 to 100 "Ready to launch", 75 to 89 "Close: fix the red items first", 50 to 74 "Not yet", under 50 "Stop and fix before anyone sees it".
+Grades to print next to the score: 90 to 100 "Ready to launch", 75 to 89 "Almost there", 50 to 74 "Not yet", under 50 "Stop and fix before anyone sees it".
 
 ## Report file: `last-look-report.md`
 
@@ -27,6 +27,12 @@ Checked <date> · <URL> · Business in <state>
 ## Score: <N>/100 (<grade>)
 
 <one or two sentences in plain words: the biggest risk and the biggest win>
+
+**Do these 3 today**
+1. <the most urgent fix, in one line, with who does it>
+2. <...>
+3. <...>
+   <- the three fixes with the most payoff for the least work, usually from "Don't launch yet". Fewer than 3 if the report has fewer. Leave the box out on a clean report.
 
 | Group | Score |
 | --- | --- |
@@ -43,6 +49,7 @@ Checked <date> · <URL> · Business in <state>
 - **What Last Look found:** <evidence: page, element, request, file:line>
 - **Why it matters:** <money, leads or legal, in one or two sentences>
 - **Fix:** <the steps>
+- **Who fixes it:** <You (a setting or account you control), Your developer or AI builder (a code change), Your host or domain company (DNS, hosting), or A lawyer (only for an "Applies" law you can't fix with a page change)>
 - **Paste this into your AI builder:** "<a prompt that fixes it in their stack>"   <- leave this line out on a public read of someone else's site
 - **Law:** <only for legal items: law name, Applies or Might apply, one-line reason, source link>
 
@@ -67,6 +74,23 @@ Run `/last-look --recheck` after fixes, and weekly for the first 30 days after l
 
 Last Look was made by Zack Massey. Want a second pair of eyes before launch? zackmassey.com/work
 ```
+
+## Result file: `.last-look/result.json`
+
+After the report, write this file so `scripts/card.mjs` can make the score card and the HTML report. Numbers only, no findings:
+
+```json
+{
+  "site": "yoursite.com",
+  "date": "2026-12-10",
+  "score": 58,
+  "grade": "Not yet",
+  "groups": { "Site": 72, "Product": 81, "Ops": 64, "Legal": 55 },
+  "counts": { "dontLaunch": 3, "thisWeek": 6, "later": 4 }
+}
+```
+
+`grade` is the short grade from the scoring list (for example "Almost there" or "Not yet"). Include only the groups that are on.
 
 ## Writing rules
 

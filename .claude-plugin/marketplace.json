@@ -1,0 +1,13 @@
+{
+  "name": "last-look",
+  "owner": { "name": "Zack Massey", "url": "https://zackmassey.com" },
+  "description": "Last Look: the pre-launch check for your website.",
+  "plugins": [
+    {
+      "name": "last-look",
+      "source": "./",
+      "description": "The pre-launch check for your website. Score out of 100 and a plain-English fix list.",
+      "version": "1.0.0"
+    }
+  ]
+}

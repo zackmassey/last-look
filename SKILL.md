@@ -14,23 +14,30 @@ The person running this is usually a business owner or marketer. Many of them bu
 1. **Ask one question.** "What state is your business in?" Everything else comes from the site and the code. Only ask a follow-up when an answer can't be seen and would change a verdict, and then only after the scan.
 2. **Report only on what the site has.** Detect features first, then check them. A site with no checkout never hears about payments. A site with no phone field never hears about text-message consent. Leave non-matching areas out completely: don't list them as "N/A" or "not applicable", because a report full of things that don't apply buries the ones that do and reads like a generic checklist.
 
+## Where this runs
+
+Last Look is a plain Agent Skill: this file, `references/` and `scripts/`. It works in Claude Code and in OpenAI Codex. `<skill-dir>` below means the folder this file is in. The scripts need Node 18+ and network access to the site being checked. In Codex, the default sandbox can block both the network and the browser the scan uses. If the scan can't reach the site, or its output says the browser could not start, ask the user to approve running the scan command outside the sandbox and run it again; never fall back to guessing what the site has.
+
+Keep the user's folder clean: the only files Last Look adds are `last-look-report.md`, `last-look-report.html`, the two `last-look-card` images and the `.last-look/` folder. Put the scan, `result.json`, the baseline and any scratch files or one-off helper scripts in `.last-look/`. Use `scripts/card.mjs` for the cards and the HTML report rather than writing your own.
+
 ## Step 1: Find the site and ask the state
 
 - **The URL.** Take it from the user's message if given (`/last-look example.com`). Otherwise look in the project: `package.json` (`homepage`), `vercel.json`, `netlify.toml`, `CNAME`, `astro.config.*`, `next.config.*` (`siteUrl`), `.env*` names like `SITE_URL` or `PUBLIC_URL` (read the name, never print values), the README. If you find nothing, ask for the URL together with the state, in one message.
 - **Rebuild?** If the code points at a staging or preview URL and a different site is live on the real domain, this is a rebuild. Scan both (see `references/rebuild.md`).
-- **The state.** Ask: "What state is your business in? (If you're outside the US, tell me the country.)" That one answer decides which state laws to check. Start the scan while you wait if you can. A business outside the US gets the EU and UK section of `references/laws.md` as its home rules (or the nearest match for its country, said plainly), plus the US laws that reach it through US customers; say in the report that the law list is US-first and suggest a local lawyer for the home country.
+- **Is it theirs?** The deeper checks (private paths, database rules, the cookie Reject test) are only for a site the person owns or runs, or has the owner's OK to test. Treat it as theirs without asking when the open code folder points at that domain (config, `CNAME`, git remote, env names) or they said so ("my site", "our store", "a client's site I built"). Otherwise fold the question into the state question below, so it's still one message.
+- **The state.** Ask: "What state is your business in? (If you're outside the US, tell me the country.)" When ownership isn't clear, ask it in the same message: "What state is your business in? And is <domain> your site, or one you run for a client?" That one answer decides which state laws to check. Start the scan while you wait if you can. A business outside the US gets the EU and UK section of `references/laws.md` as its home rules (or the nearest match for its country, said plainly), plus the US laws that reach it through US customers; say in the report that the law list is US-first and suggest a local lawyer for the home country.
 
 ## Step 2: Scan
 
-Run the scanner. It only reads: it never submits a form, logs in or buys anything. The only thing it clicks is a cookie banner's Reject button, to see what still loads. It also sends a few GET requests to the site's own API calls (one with a deliberately broken id) to see whether they answer any website or leak raw errors, asks for a few private-sounding paths (`/admin`, `/api/users` and any the page code mentions) to see if they open without a login, and, if the page carries a Supabase or Firebase public key, checks whether tables can be read with it (it counts rows, never keeps them). Nothing is written.
+Run the scanner. It only reads: it never submits a form, logs in or buys anything. The only thing it clicks is a cookie banner's Reject button, to see what still loads. On a site that's theirs (`--owner`) it also sends a few GET requests to the site's own API calls (one with a deliberately broken id) to see whether they answer any website or leak raw errors, asks for a few private-sounding paths (`/admin`, `/api/users` and any the page code mentions) to see if they open without a login, and, if the page carries a Supabase or Firebase public key, checks whether tables can be read with it (it counts rows, never keeps them). Nothing is written.
 
 ```bash
-node <skill-dir>/scripts/scan.mjs <url> --out .last-look/scan.json
+node <skill-dir>/scripts/scan.mjs <url> --owner --out .last-look/scan.json
 ```
 
 - It takes 1 to 3 minutes. It needs Node 18+. With Playwright installed it also tests trackers, cookie consent, Global Privacy Control, mobile layout and speed. Without Playwright it runs in fetch mode and lists what it skipped in `skipped`. If Playwright is missing, offer once to install it (`npm i -D playwright && npx playwright install chromium`); if the user says no, carry on and mark those checks "not tested".
 - If Lighthouse or axe is already installed, you may run it for extra speed and accessibility numbers. Don't install anything without asking.
-- **Someone else's site** (a competitor, a site they're curious about): add `--public`. It skips the private-file probes, the broken-id request, the private-path and database checks, and never clicks anything. In the report, say it's a public read, drop the "Paste this into your AI builder" lines, and title the questions section "Things only the owner can answer".
+- Use `--owner` only on a site that's theirs (see step 1). **Someone else's site** (a competitor, a site they're curious about), or when they don't say: use `--public` instead. It skips the private-file probes, the broken-id request, the private-path and database checks, and never clicks anything. In the report, say it's a public read, drop the "Paste this into your AI builder" lines, and title the questions section "Things only the owner can answer".
 - **Make sure the code is what's live.** Before reading code, run `git status` and compare the checked-out branch with the default branch on the remote (`git fetch` is read-only; never pull, switch or reset). If the folder is behind what's deployed, read the default branch with `git show origin/<branch>:<path>` and say so in the report.
 - If there's a code folder, also read the code for the checks in `references/code-checks.md`. Code checks catch what a scan can't: secrets in the repo, open database rules, one customer reading another's data, missing rate limits, AI spending caps. Check the dependencies are real with `node <skill-dir>/scripts/check-packages.mjs <code-folder>`.
 
@@ -74,7 +81,15 @@ Use `references/report.md` for the scoring and the exact report shape. In short:
 - **Later:** polish.
 - Each finding: what's wrong, the evidence, why it matters in money, leads or legal terms, the fix, and a ready-to-paste prompt for their AI builder.
 
-Write the report to `last-look-report.md` in the project folder, and give a short summary in chat: the score, the "Don't launch yet" items, and where the full report is.
+Write the report to `last-look-report.md` in the project folder. Then write `.last-look/result.json` (shape in `references/report.md`) and make the shareable files:
+
+```bash
+node <skill-dir>/scripts/card.mjs
+```
+
+That writes `last-look-report.html` (the report as a clean page with copy buttons on every prompt) and two score card images, `last-look-card.png` (1080x1350) and `last-look-card-wide.png` (1200x630). The cards show only the score, grade, group scores and counts, never a finding. On a public read of someone else's site, add `--hide-site` or skip the cards.
+
+Give a short summary in chat: the score, the "Don't launch yet" items, where the report is, and that the score card is there if they want to share it.
 
 ## Step 7: Offer to fix, then offer the 30-day check
 
@@ -84,7 +99,7 @@ Write the report to `last-look-report.md` in the project folder, and give a shor
 
 ## Tone and honesty
 
-- Plain words. Short sentences. No hype. Never say "comprehensive" or "seamless".
+- Plain words. Short sentences. No hype. Never say "comprehensive" or "seamless". Don't call it an audit or a certification, and don't hedge findings with "secret-shaped", "if real" or "appears to": say what was found and how sure you are in plain words ("this looks like a live OpenAI key; rotate it either way").
 - Never claim something passed if you couldn't test it. Say "not tested" and why.
 - Every report ends with: "This isn't legal advice. Take the 'Applies' list to a lawyer before you rely on it."
 - Credit line at the very end of the report, once: "Last Look was made by Zack Massey. Want a second pair of eyes before launch? zackmassey.com/work". Don't repeat it in chat or push it anywhere else.

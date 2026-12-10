@@ -3,7 +3,11 @@
 // site HAS (features) and the raw evidence for every check. It changes nothing,
 // submits nothing and clicks only a cookie banner's Reject button.
 //
-// Usage: node scan.mjs <url> [--out scan.json] [--max-links 60] [--old <old-url>]
+// Usage: node scan.mjs <url> --owner|--public [--out scan.json] [--max-links 60] [--old <old-url>]
+//
+// --owner: the person running it owns or runs this site (or has the owner's permission).
+//   Turns on the private-path, broken-request, cookie-banner and database checks.
+// --public (the default): reads the site like a normal visitor and nothing more.
 //
 // Needs Node 18+. Uses Playwright when it is installed (full mode: trackers,
 // consent test, mobile layout, speed). Without it, runs in "fetch" mode: HTML,
@@ -14,7 +18,7 @@ import fs from 'node:fs';
 
 const args = process.argv.slice(2);
 if (!args[0] || args[0].startsWith('--')) {
-  console.error('Usage: node scan.mjs <url> [--out scan.json] [--max-links 60]');
+  console.error('Usage: node scan.mjs <url> --owner|--public [--out scan.json] [--max-links 60]');
   process.exit(2);
 }
 const opt = (name, dflt) => {
@@ -24,8 +28,11 @@ const opt = (name, dflt) => {
 let target = args[0];
 if (!/^https?:\/\//.test(target)) target = 'https://' + target;
 const OUT = opt('out', null);
-// --public: the user doesn't own the site. Skip probing for private files and never click anything.
-const PUBLIC = args.includes('--public');
+// The deeper checks (private paths, a broken request, database rules, clicking Reject) only run with
+// --owner, which the skill passes once the person says the site is theirs or they run it.
+// Without it the scan is a normal visitor's read: the same as --public.
+const OWNER = args.includes('--owner') && !args.includes('--public');
+const PUBLIC = !OWNER;
 const MAX_LINKS = Number(opt('max-links', 60));
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 LastLook/1.0';
 
@@ -453,9 +460,15 @@ async function browserPass(out) {
     out.skipNote = 'Playwright is not installed. Ask the user before installing it (npm i -D playwright && npx playwright install chromium); without it these checks are judged from HTML only.';
     return out;
   }
-  out.mode = 'browser';
   const launch = () => pw.chromium.launch().catch(() => pw.chromium.launch({ channel: 'chrome' }));
-  const browser = await launch();
+  let browser;
+  try { browser = await launch(); } catch (e) {
+    // A sandboxed agent (for example Codex's default sandbox on a Mac) can block the browser from starting.
+    out.skipped = ['tracker firing order', 'cookie Reject test', 'Global Privacy Control test', 'mobile layout', 'page speed', 'cookies set before consent'];
+    out.skipNote = `The browser could not start (${String(e.message || e).split('\n')[0].slice(0, 120)}). If this runs inside a sandbox, ask the user to approve running the scan outside it and rerun; otherwise these checks are judged from HTML only.`;
+    return out;
+  }
+  out.mode = 'browser';
   try {
     // 1) First visit, no interaction
     const ctx = await browser.newContext({ userAgent: UA, viewport: { width: 1366, height: 900 } });
@@ -619,6 +632,8 @@ function pickSecurityHeaders(h = {}) {
 const started = Date.now();
 const out = await staticPass();
 out.target = target;
+out.access = OWNER ? 'owner' : 'public';
+if (!OWNER) out.accessNote = 'Public read: private paths, the broken-request test, database rules and the cookie Reject test were skipped. Rerun with --owner on a site you own or run.';
 out.scannedAt = new Date().toISOString();
 out.securityHeaders = pickSecurityHeaders(out.headers);
 await browserPass(out);

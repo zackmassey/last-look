@@ -1,0 +1,5 @@
+interface:
+  display_name: "Last Look"
+  short_description: "The pre-launch check for your website"
+  brand_color: "#F0B24A"
+  default_prompt: "Run Last Look on my site before launch"
